@@ -1,0 +1,415 @@
+
+
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Інтерактивний квест (з грою)</title>
+    <style>
+        /* --- ЗАГАЛЬНІ СТИЛІ --- */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: #5a8a3c; /* Колір трави з Minecraft як запасний варіант */
+            background-image: url("https://www.transparenttextures.com/patterns/cubes.png");
+            color: #333;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        #app-container {
+            background-color: rgba(255, 255, 255, 0.95);
+            border-radius: 12px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.7);
+            padding: 30px;
+            width: 100%;
+            max-width: 800px;
+            text-align: center;
+        }
+
+        h1, h2, h3 { color: #0056b3; }
+        p { font-size: 1.1em; line-height: 1.6; color: #555; }
+
+        .exercise { display: none; }
+        .exercise.active { display: block; }
+
+        .iframe-container {
+            position: relative;
+            width: 100%;
+            padding-top: 60%;
+            margin: 20px 0;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .iframe-container iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .controls-gate {
+            margin-top: 20px;
+            padding: 20px;
+            background-color: #f9f9f9;
+            border: 1px solid #eee;
+            border-radius: 8px;
+        }
+
+        .controls-gate label {
+            display: block;
+            margin-bottom: 10px;
+            font-weight: bold;
+            font-size: 1.1em;
+        }
+
+        .controls-gate div, .bypass-gate div {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .password-input {
+            padding: 12px;
+            font-size: 1.1em;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            flex-grow: 1;
+            max-width: 300px;
+        }
+
+        .check-btn {
+            padding: 12px 25px;
+            font-size: 1.1em;
+            font-weight: bold;
+            color: white;
+            background-color: #007bff;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        .check-btn:hover { background-color: #0056b3; }
+        .check-btn:disabled { background-color: #9ac7f5; cursor: not-allowed; }
+
+        .next-btn {
+            background-color: #28a745; color: white; display: none;
+            margin-top: 15px; width: 100%; font-size: 1.2em; padding: 15px;
+        }
+
+        .game-btn {
+            background-color: #ff9800;
+            color: white;
+            display: block;
+            margin-top: 15px;
+            font-size: 1.2em;
+            font-weight: bold;
+            padding: 15px;
+            text-decoration: none;
+            border-radius: 8px;
+            transition: background-color 0.3s;
+        }
+        .game-btn:hover { background-color: #f57c00; }
+
+        .timer-display {
+            font-size: 1.2em; font-weight: bold; color: #d32f2f;
+            margin-top: 20px; height: 30px;
+        }
+        .timer-display.unlocked { color: #28a745; }
+
+        .feedback {
+            margin-top: 15px; font-size: 1.1em; font-weight: bold;
+            padding: 10px; border-radius: 8px; display: none; height: auto;
+        }
+        .feedback.correct { color: #155724; background-color: #d4edda; display: block; }
+        .feedback.incorrect { color: #721c24; background-color: #f8d7da; display: block; }
+
+        /* --- НОВИЙ СТИЛЬ ДЛЯ БЛОКУ УЧНЯ --- */
+        .bypass-gate {
+            margin-top: 25px;
+            padding: 20px;
+            background-color: #fffbe6; /* Світло-жовтий фон */
+            border: 2px dashed #ffd54f; /* Жовта пунктирна рамка */
+            border-radius: 8px;
+        }
+        .bypass-gate p {
+            font-size: 1em;
+            color: #856404;
+            margin-top: 0;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="app-container">
+        <h1>Інтерактивний квест з інформатики</h1>
+
+        <div class="exercise active" id="login-screen">
+            <h3>Вхід до квесту</h3>
+            <img src="logo.png" alt="Minecraft Grass Block" style="width:190px; margin:20px 0;">
+            <p>Щоб почати, введіть головний пароль доступу.</p>
+            <div class="controls-gate">
+                <label for="master-pass">Пароль доступу:</label>
+                <div>
+                    <input type="text" id="master-pass" class="password-input">
+                    <button class="check-btn" onclick="checkMasterPassword()">Почати!</button>
+                </div>
+                <p id="master-feedback" class="feedback"></p>
+            </div>
+        </div>
+
+        <div id="exercises-container"></div>
+
+        <div class="exercise" id="final-screen">
+            <h2 style="color: #28a745;">Вітаємо! 🎉</h2>
+            <p style="font-size: 1.3em;">Ти пройшов усі вправи і довів, що чудово знаєш інформатику! Ти молодець!</p>
+            <div style="text-align: center; margin-top: 30px;">
+                <button class="check-btn" onclick="location.reload()">Пройти ще раз</button>
+                <a href="https://www.google.com/logos/2017/vday17/vday17-27917071.html" target="_blank" class="game-btn">
+                    Перейти до гри 🚀
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- ГОЛОВНІ НАЛАШТУВАННЯ ---
+        const MASTER_ACCESS_PASSWORD = "слово";
+        const UNIVERSAL_PASSWORD = "5881";
+        const BYPASS_PHRASE = "я не хочу більше чекати пропусти мене";
+        const UNLOCK_TIME_SECONDS = 80;
+
+        // --- ДАНІ ПРО ВПРАВИ ---
+        const exercisesData = [
+            {
+                title: "Вправа 1: Я і інтернет",
+                description: "Йди до правильних відповідей.",
+                url: "https://wordwall.net/uk/embed/a687a1b822b34675ac346a88ee966193?themeId=23&templateId=49&fontStackId=0"
+            },
+            {
+                title: "Вправа 2",
+                description: "Перетягни до правильної відповіді.",
+                url: "https://wordwall.net/uk/embed/568a9e3d73d7417b89eb0644403e2f89?themeId=1&templateId=3&fontStackId=0"
+            },
+            {
+                title: "Вправа 3",
+                description: "Перетягни блоки до правильних місць.",
+                url: "https://www.digipuzzle.net/kids/space/puzzles/puzzle_hexpuzzle.htm?language=english&linkback=../../../index.html"
+            },
+            {
+                title: "Вправа4",
+                description: "Безпека в класі інфроматики.",
+                url: "https://learningapps.org/watch?app=3780575"
+            },
+              {
+                title: "Вправа 5",
+                description: "Пристрої для роботи з інформацією",
+                url: "https://wordwall.net/uk/embed/c93a628f122746b6be8ea51019448cfa?themeId=65&templateId=5&fontStackId=0"
+            },
+            {
+                title: "Вправа 6",
+                description: "Мережа та веб-браузер.",
+                url: "https://wordwall.net/uk/embed/e55e6b20e58b471992eb98a8cecb612b?themeId=1&templateId=3&fontStackId=0"
+            },
+            {
+                title: "Вправа 7",
+                description: "Складові частини браузера.",
+                url: "https://wordwall.net/uk/embed/7ad3aa1c879f44b9bf57610e7c86d6c9?themeId=65&templateId=22&fontStackId=0"
+            },
+            {
+                title: "Вправа 8",
+                description: "Безпека в класі.",
+                url: "https://wordwall.net/uk/embed/baa69c1666474802b3f006f182e6ec5c?themeId=1&templateId=35&fontStackId=0"
+            },
+             {
+                title: "Вправа 9",
+                description: "Ребус.",
+                url: "https://wordwall.net/uk/embed/3ef248acdfe643f289bd48641470f84b?themeId=2&templateId=10&fontStackId=0"
+            }
+        ];
+
+        const totalExercises = exercisesData.length;
+        let currentTimer = null;
+
+        // --- ГЕНЕРАЦІЯ HTML ДЛЯ ВПРАВ ---
+        function generateExercisesHTML() {
+            const container = document.getElementById('exercises-container');
+            if (!container) return;
+
+            let exercisesHTML = '';
+            exercisesData.forEach((exercise, index) => {
+                const exerciseNumber = index + 1;
+                const isLastExercise = exerciseNumber === totalExercises;
+                const nextButtonText = isLastExercise ? "Завершити квест!" : `Перейти до Вправи ${exerciseNumber + 1} &rarr;`;
+                const nextFunctionCall = `nextExercise(${exerciseNumber + 1})`;
+
+                exercisesHTML += `
+                    <div class="exercise" id="exercise-${exerciseNumber}">
+                        <h3>${exercise.title}</h3>
+                        <p>${exercise.description}</p>
+                        <div class="iframe-container">
+                            <iframe data-src="${exercise.url}" frameborder="0" allowfullscreen="true" allow="autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"></iframe>
+                        </div>
+
+                        <div class="controls-gate" id="gate-${exerciseNumber}">
+                            <div id="password-controls-${exerciseNumber}">
+                                <label for="pass-${exerciseNumber}">Для вчителя: Введіть пароль</label>
+                                <div>
+                                    <input type="password" id="pass-${exerciseNumber}" class="password-input">
+                                    <button class="check-btn" onclick="checkPassword(${exerciseNumber})">Перевірити</button>
+                                </div>
+                                <p id="feedback-${exerciseNumber}" class="feedback"></p>
+                            </div>
+                            <p class="timer-display" id="timer-display-${exerciseNumber}">Завантаження таймера...</p>
+                        </div>
+
+                        <div class="bypass-gate" id="bypass-gate-${exerciseNumber}">
+                             <p>Не хочеш чекати? Введи в поле нижчке таке речення: <b>я не хочу більше чекати пропусти мене</b></p>
+                             <div>
+                                 <input type="text" id="bypass-${exerciseNumber}" class="password-input" placeholder="Надрукуй речення тут..." onpaste="return false;" oncontextmenu="return false;" autocomplete="off">
+                                 <button class="check-btn" onclick="checkBypassPhrase(${exerciseNumber})">Відкрити</button>
+                             </div>
+                             <p id="bypass-feedback-${exerciseNumber}" class="feedback"></p>
+                        </div>
+
+                        <button class="next-btn" id="next-btn-${exerciseNumber}" onclick="${nextFunctionCall}">${nextButtonText}</button>
+                    </div>
+                `;
+            });
+            container.innerHTML = exercisesHTML;
+        }
+        generateExercisesHTML();
+
+        // --- ЛОГІКА КВЕСТУ ---
+        function requestFullScreen(element) {
+            const requestMethod = element.requestFullscreen || element.webkitRequestFullscreen || element.mozRequestFullScreen || element.msRequestFullscreen;
+            if (requestMethod) { requestMethod.call(element); }
+        }
+
+        function loadIframe(exerciseElement) {
+            const iframe = exerciseElement.querySelector('iframe');
+            if (iframe && iframe.dataset.src && !iframe.src) {
+                iframe.src = iframe.dataset.src;
+            }
+        }
+
+        function checkMasterPassword() {
+            const passInput = document.getElementById('master-pass');
+            const userAnswer = passInput.value.trim().toLowerCase();
+            const feedbackEl = document.getElementById('master-feedback');
+
+            if (userAnswer === MASTER_ACCESS_PASSWORD) {
+                feedbackEl.style.display = 'none';
+                document.getElementById('login-screen').classList.remove('active');
+                requestFullScreen(document.documentElement);
+                nextExercise(1); // Починаємо з першої вправи
+            } else {
+                feedbackEl.textContent = '❌ Неправильний пароль. Спробуйте ще раз.';
+                feedbackEl.className = 'feedback incorrect';
+            }
+        }
+        
+        // Перевірка паролю вчителя
+        function checkPassword(exerciseNumber) {
+            const passInput = document.getElementById('pass-' + exerciseNumber);
+            const userAnswer = passInput.value.trim().toLowerCase();
+            const feedbackEl = document.getElementById('feedback-' + exerciseNumber);
+
+            if (userAnswer === UNIVERSAL_PASSWORD) {
+                feedbackEl.style.display = 'none';
+                unlockExercise(exerciseNumber, "Пароль вірний! Перехід відкрито.");
+            } else {
+                feedbackEl.textContent = '❌ Неправильний пароль.';
+                feedbackEl.className = 'feedback incorrect';
+            }
+        }
+
+        // Нова функція для перевірки фрази учня
+        function checkBypassPhrase(exerciseNumber) {
+            const passInput = document.getElementById('bypass-' + exerciseNumber);
+            const userAnswer = passInput.value.trim().toLowerCase();
+            const feedbackEl = document.getElementById('bypass-feedback-' + exerciseNumber);
+
+            if (userAnswer === BYPASS_PHRASE) {
+                feedbackEl.style.display = 'none';
+                unlockExercise(exerciseNumber, "Доступ відкрито! Перехід дозволено.");
+            } else {
+                feedbackEl.textContent = '❌ Неправильна фраза. Спробуй ще раз.';
+                feedbackEl.className = 'feedback incorrect';
+            }
+        }
+
+        function nextExercise(exerciseNumber) {
+            if (currentTimer) { clearInterval(currentTimer); }
+
+            document.querySelectorAll('.exercise').forEach(ex => ex.classList.remove('active'));
+
+            const nextElementId = (exerciseNumber > totalExercises) ? 'final-screen' : 'exercise-' + exerciseNumber;
+            const nextElement = document.getElementById(nextElementId);
+
+            if (nextElement) {
+                nextElement.classList.add('active');
+                if (exerciseNumber <= totalExercises) {
+                    loadIframe(nextElement);
+                    startTimer(exerciseNumber);
+                }
+            }
+        }
+
+        function startTimer(exerciseNumber) {
+            let secondsLeft = UNLOCK_TIME_SECONDS;
+            const timerDisplay = document.getElementById('timer-display-' + exerciseNumber);
+            if (!timerDisplay) return;
+
+            if (currentTimer) { clearInterval(currentTimer); }
+
+            timerDisplay.textContent = formatTime(secondsLeft);
+            currentTimer = setInterval(() => {
+                secondsLeft--;
+                timerDisplay.textContent = formatTime(secondsLeft);
+                if (secondsLeft <= 0) {
+                    clearInterval(currentTimer);
+                    unlockExercise(exerciseNumber, "Час вийшов! Перехід відкрито.");
+                }
+            }, 1000);
+        }
+
+        function formatTime(totalSeconds) {
+            const minutes = Math.floor(totalSeconds / 60);
+            const seconds = totalSeconds % 60;
+            return `Залишилось часу: ${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
+        }
+
+        function unlockExercise(exerciseNumber, message) {
+            if (currentTimer) { clearInterval(currentTimer); }
+
+            // Ховаємо обидва блоки керування
+            const gate = document.getElementById('gate-' + exerciseNumber);
+            const bypassGate = document.getElementById('bypass-gate-' + exerciseNumber);
+            if (gate) gate.style.display = 'none';
+            if (bypassGate) bypassGate.style.display = 'none';
+
+            // Показуємо повідомлення про успіх та кнопку "Далі"
+            const timerDisplay = document.getElementById('timer-display-' + exerciseNumber);
+             if (timerDisplay) {
+                timerDisplay.parentElement.style.display = 'block'; // Переконуємось, що контейнер видимий
+                timerDisplay.textContent = `✅ ${message}`;
+                timerDisplay.classList.add('unlocked');
+             }
+
+            const nextBtn = document.getElementById('next-btn-' + exerciseNumber);
+            if (nextBtn) nextBtn.style.display = 'block';
+        }
+    </script>
+</body>
+</html>
